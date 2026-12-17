@@ -1,0 +1,153 @@
+classDiagram
+direction TB
+
+class ReservationService {
+  <<interface - Component>>
+  +book(account, resource, from, to) Booking
+  +cancel(bookingId, reason) Booking
+  +approve(bookingId) Booking
+  +reject(bookingId, reason) Booking
+  +checkIn(bookingId) Booking
+  +releaseNoShow(bookingId) Booking
+  +getBooking(bookingId) Booking
+  +getAllBookings() List~Booking~
+  +getBookingsForResource(resource) List~Booking~
+  +getBookingsForUser(userId) List~Booking~
+  +getBookedHoursForDay(userId, day) double
+  +isBooked(resource, from, to) boolean
+}
+
+class InMemoryFakeReservationService {
+  <<ConcreteComponent>>
+  -bookings : Map~String, Booking~
+  +book(account, resource, from, to) Booking
+  +cancel(bookingId, reason) Booking
+}
+
+class ReservationServiceDecorator {
+  <<abstract - Base Decorator>>
+  #wrapped : ReservationService
+  +getWrapped() ReservationService
+}
+
+class AuditLogReservationService {
+  <<ConcreteDecorator - always on>>
+  -eventLog : EventLog
+}
+
+class NotificationReservationService {
+  <<ConcreteDecorator - switchable>>
+  -inbox : Inbox
+}
+
+class WaitlistReservationService {
+  <<ConcreteDecorator - switchable>>
+  -waitlist : Waitlist
+  -eligibilityChecker : EligibilityChecker
+  -eventLog : EventLog
+  -claimWindowMinutes : int
+}
+
+class ReservationEventType {
+  <<enumeration>>
+  BOOKED
+  CANCELLED
+  SLOT_RELEASED
+  NO_SHOW
+  APPROVED
+  REJECTED
+  CHECKED_IN
+  WAITLIST_JOINED
+  WAITLIST_OFFERED
+  WAITLIST_CLAIMED
+}
+
+class ReservationEvent {
+  -id : int
+  -type : ReservationEventType
+  -timestamp : LocalDateTime
+  -bookingId : String
+  -userId : String
+  -details : String
+}
+
+class EventLog {
+  -events : List~ReservationEvent~
+  +record(event)
+  +getEvents() List~ReservationEvent~
+  +getEventsForBooking(bookingId) List~ReservationEvent~
+}
+
+class Inbox {
+  -messages : List~InboxMessage~
+  +send(userId, title, body) InboxMessage
+  +getMessagesForUser(userId) List~InboxMessage~
+  +markRead(messageId)
+  +getUnreadCount(userId) int
+}
+class InboxMessage {
+  -id : String
+  -userId : String
+  -title : String
+  -body : String
+  -read : boolean
+}
+
+class DailySchedule {
+  +buildSchedule(catalog, reservations, resource, date, startHour, endHour)$ List~TimeSlot~
+}
+
+class Waitlist {
+  <<Context>>
+  -entries : List~WaitlistEntry~
+  -strategy : WaitlistOrderStrategy
+  +setStrategy(strategy)
+  +join(account, resource, from, to) WaitlistEntry
+  +leave(entryId)
+  +getPosition(entryId, context) int
+  +offerNextEligible(...) WaitlistEntry
+  +claimOffer(entryId, decoratedService, now) Booking
+}
+
+class WaitlistEntry {
+  -entryId : String
+  -sequence : long
+  -status : WaitlistStatus
+  -offerExpiresAt : LocalDateTime
+}
+
+class WaitlistOrderStrategy {
+  <<interface - Strategy>>
+  +getName() String
+  +order(candidates, context) List~WaitlistEntry~
+}
+class FifoStrategy
+class RolePriorityStrategy
+class FairShareStrategy
+
+ReservationService <|.. InMemoryFakeReservationService
+ReservationService <|.. ReservationServiceDecorator
+ReservationServiceDecorator o-- "1" ReservationService : wrapped
+
+ReservationServiceDecorator <|-- AuditLogReservationService
+ReservationServiceDecorator <|-- NotificationReservationService
+ReservationServiceDecorator <|-- WaitlistReservationService
+
+AuditLogReservationService --> EventLog
+NotificationReservationService --> Inbox
+WaitlistReservationService --> Waitlist
+WaitlistReservationService --> EventLog
+
+EventLog o-- "0..*" ReservationEvent
+ReservationEvent --> "1" ReservationEventType
+Inbox o-- "0..*" InboxMessage
+
+Waitlist o-- "0..*" WaitlistEntry
+Waitlist --> "1" WaitlistOrderStrategy : strategy
+Waitlist --> "0..1" EventLog
+Waitlist ..> ReservationService : claimOffer calls book()
+WaitlistOrderStrategy <|.. FifoStrategy
+WaitlistOrderStrategy <|.. RolePriorityStrategy
+WaitlistOrderStrategy <|.. FairShareStrategy
+
+DailySchedule ..> ReservationService

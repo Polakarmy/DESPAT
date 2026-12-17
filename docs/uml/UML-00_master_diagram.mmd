@@ -1,0 +1,144 @@
+classDiagram
+direction TB
+
+namespace P1_Accounts_and_Access {
+  class RoleFactory { <<interface - Abstract Factory>> }
+  class StudentRoleFactory
+  class TeachingAssistantRoleFactory
+  class FacultyRoleFactory
+  class StaffRoleFactory
+  class AdministratorRoleFactory
+  class Account
+  class PermissionSet
+  class EligibilityRules
+  class EligibilityChecker
+  class SessionContext
+  class AccountDirectory
+  class CatalogServiceProxy { <<Proxy>> }
+  class ReservationServiceProxy { <<Proxy>> }
+}
+
+namespace P2_Resource_Catalog {
+  class CatalogService { <<interface>> }
+  class InMemoryCatalogService
+  class BookedTimeLookup { <<interface>> }
+  class CatalogNode { <<abstract>> }
+  class Campus
+  class Building
+  class Floor
+  class Resource { <<abstract - Product>> }
+  class Room
+  class Equipment
+  class ResourceBuilder { <<interface - Builder>> }
+  class RoomBuilder
+  class EquipmentBuilder
+  class ResourceDirector
+  class ResourceFeatureFactory { <<Flyweight Factory>> }
+  class ResourceFeature { <<Flyweight>> }
+  class CategoryProfile { <<Flyweight>> }
+}
+
+namespace P5_Events_Waitlist_Notifications {
+  class ReservationService { <<interface>> }
+  class InMemoryFakeReservationService
+  class ReservationServiceDecorator { <<abstract - Decorator>> }
+  class AuditLogReservationService
+  class NotificationReservationService
+  class WaitlistReservationService
+  class EventLog
+  class ReservationEvent
+  class Inbox
+  class InboxMessage
+  class DailySchedule
+  class Waitlist
+  class WaitlistOrderStrategy { <<interface - Strategy>> }
+  class FifoStrategy
+  class RolePriorityStrategy
+  class FairShareStrategy
+}
+
+namespace GUI_and_Demo {
+  class LoginPanel
+  class AccountsAdminPanel
+  class ResourceBrowserPanel
+  class SearchPanel
+  class NotificationsPanel
+  class WaitlistPanel
+  class DailySchedulePanel
+  class DemoDataSeeder
+  class ScenarioRunner
+}
+
+%% P1 relationships
+RoleFactory <|.. StudentRoleFactory
+RoleFactory <|.. TeachingAssistantRoleFactory
+RoleFactory <|.. FacultyRoleFactory
+RoleFactory <|.. StaffRoleFactory
+RoleFactory <|.. AdministratorRoleFactory
+RoleFactory ..> Account
+RoleFactory ..> PermissionSet
+RoleFactory ..> EligibilityRules
+Account --> PermissionSet
+Account --> EligibilityRules
+AccountDirectory o-- Account
+SessionContext --> Account
+
+%% P1 Proxies wrap P2 & P5 Services
+CatalogService <|.. InMemoryCatalogService
+CatalogService <|.. CatalogServiceProxy
+CatalogServiceProxy --> CatalogService
+CatalogServiceProxy --> SessionContext
+
+BookedTimeLookup <|.. ReservationService
+ReservationService <|.. InMemoryFakeReservationService
+ReservationService <|.. ReservationServiceDecorator
+ReservationService <|.. ReservationServiceProxy
+ReservationServiceProxy --> ReservationService
+ReservationServiceProxy --> SessionContext
+ReservationServiceProxy --> EligibilityChecker
+
+%% P2 relationships
+InMemoryCatalogService --> Campus
+InMemoryCatalogService --> BookedTimeLookup
+CatalogNode <|-- Campus
+CatalogNode <|-- Building
+CatalogNode <|-- Floor
+CatalogNode <|-- Resource
+Resource <|-- Room
+Resource <|-- Equipment
+ResourceBuilder <|.. RoomBuilder
+ResourceBuilder <|.. EquipmentBuilder
+ResourceDirector ..> ResourceBuilder
+Resource --> ResourceFeature
+Resource --> CategoryProfile
+ResourceFeatureFactory o-- ResourceFeature
+ResourceFeatureFactory o-- CategoryProfile
+
+%% P5 relationships
+ReservationServiceDecorator o-- ReservationService
+ReservationServiceDecorator <|-- AuditLogReservationService
+ReservationServiceDecorator <|-- NotificationReservationService
+ReservationServiceDecorator <|-- WaitlistReservationService
+AuditLogReservationService --> EventLog
+EventLog o-- ReservationEvent
+NotificationReservationService --> Inbox
+Inbox o-- InboxMessage
+WaitlistReservationService --> Waitlist
+WaitlistReservationService --> EligibilityChecker
+Waitlist --> WaitlistOrderStrategy
+WaitlistOrderStrategy <|.. FifoStrategy
+WaitlistOrderStrategy <|.. RolePriorityStrategy
+WaitlistOrderStrategy <|.. FairShareStrategy
+
+%% GUI & Demos
+LoginPanel --> SessionContext
+AccountsAdminPanel --> AccountDirectory
+ResourceBrowserPanel --> CatalogServiceProxy
+SearchPanel --> CatalogServiceProxy
+DailySchedulePanel --> ReservationServiceProxy
+WaitlistPanel --> Waitlist
+WaitlistPanel --> ReservationServiceProxy
+NotificationsPanel --> Inbox
+DemoDataSeeder ..> RoleFactory
+DemoDataSeeder ..> ReservationServiceDecorator
+ScenarioRunner ..> DemoDataSeeder

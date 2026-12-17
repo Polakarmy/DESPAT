@@ -1,0 +1,163 @@
+classDiagram
+direction TB
+
+class RoleType {
+  <<enumeration>>
+  STUDENT
+  TA
+  FACULTY
+  STAFF
+  ADMIN
+}
+
+class RoleFactory {
+  <<interface - Abstract Factory>>
+  +getRoleType() RoleType
+  +createPermissionSet() PermissionSet
+  +createEligibilityRules() EligibilityRules
+  +createAccount(id, name, email) Account
+}
+class StudentRoleFactory
+class TeachingAssistantRoleFactory
+class FacultyRoleFactory
+class StaffRoleFactory
+class AdministratorRoleFactory
+
+class Account {
+  <<Product>>
+  -id : String
+  -name : String
+  -email : String
+  -role : RoleType
+  -completedTrainings : Set~String~
+  ~Account(...) package-private
+  +getPermissions() PermissionSet
+  +getRules() EligibilityRules
+  +hasTraining(training) boolean
+  +grantTraining(training)
+  +revokeTraining(training)
+}
+
+class PermissionSet {
+  <<Product>>
+  -viewCatalog : boolean
+  -createReservation : boolean
+  -cancelOwnReservation : boolean
+  -cancelAnyReservation : boolean
+  -manageCatalog : boolean
+  -manageMaintenance : boolean
+  -manageUsersAndTrainings : boolean
+  -approveReservations : boolean
+  -checkIn : boolean
+  -viewReports : boolean
+  -manageWaitlist : boolean
+  ~PermissionSet(...) package-private
+}
+
+class EligibilityRules {
+  <<Product>>
+  -dailyHourLimit : int
+  -advanceBookingDays : int
+  -priorityWeight : int
+  -canBookLabs : boolean
+  -canBookEquipment : boolean
+  ~EligibilityRules(...) package-private
+}
+
+class EligibilityChecker {
+  +check(account, resource, from, to, existingHours, refDate)
+  +isEligible(account, resource, from, to, existingHours, refDate) boolean
+  +getIneligibilityReason(...) String
+}
+
+class SessionContext {
+  -currentAccount : Account
+  +getCurrentAccount() Account
+  +requireLoggedIn() Account
+  +login(account)
+  +logout()
+}
+
+class AccountDirectory {
+  -accounts : Map~String, Account~
+  +register(factory, id, name, email) Account
+  +registerAs(actor, factory, id, name, email) Account
+  +grantTrainingAs(actor, target, training)
+  +revokeTrainingAs(actor, target, training)
+  +removeAccountAs(actor, targetId)
+}
+
+class CatalogService {
+  <<interface - Subject>>
+  +getCampus() Campus
+  +add(parent, child)
+  +remove(node)
+  +rename(node, name)
+  +update(resource)
+  +setHours(node, hours)
+  +addMaintenance(node, period)
+  +clearMaintenance(node)
+  +search(...) List~Resource~
+  +onlyFree(...) List~Resource~
+  +getUnavailableReason(...) String
+}
+class InMemoryCatalogService {
+  <<RealSubject>>
+}
+class CatalogServiceProxy {
+  <<Proxy - Access Control Only>>
+  -realService : CatalogService
+  -session : SessionContext
+}
+
+class ReservationService {
+  <<interface - Subject>>
+  +book(account, resource, from, to) Booking
+  +cancel(bookingId, reason) Booking
+  +approve(bookingId) Booking
+  +reject(bookingId, reason) Booking
+  +checkIn(bookingId) Booking
+  +releaseNoShow(bookingId) Booking
+  +getBooking(bookingId) Booking
+  +getAllBookings() List~Booking~
+  +isBooked(resource, from, to) boolean
+}
+class ReservationServiceDecorator {
+  <<Decorated RealSubject>>
+}
+class ReservationServiceProxy {
+  <<Proxy - Access Control Only>>
+  -realService : ReservationService
+  -session : SessionContext
+  -eligibilityChecker : EligibilityChecker
+}
+
+RoleFactory <|.. StudentRoleFactory
+RoleFactory <|.. TeachingAssistantRoleFactory
+RoleFactory <|.. FacultyRoleFactory
+RoleFactory <|.. StaffRoleFactory
+RoleFactory <|.. AdministratorRoleFactory
+
+RoleFactory ..> Account : creates
+RoleFactory ..> PermissionSet : creates
+RoleFactory ..> EligibilityRules : creates
+Account --> "1" RoleType
+Account --> "1" PermissionSet
+Account --> "1" EligibilityRules
+
+AccountDirectory --> RoleFactory : creates accounts only via factory
+AccountDirectory o-- Account
+SessionContext --> "0..1" Account
+EligibilityChecker ..> Account
+EligibilityChecker ..> EligibilityRules
+
+CatalogService <|.. InMemoryCatalogService
+CatalogService <|.. CatalogServiceProxy
+CatalogServiceProxy --> "1" CatalogService : realService
+CatalogServiceProxy --> "1" SessionContext
+
+ReservationService <|.. ReservationServiceDecorator
+ReservationService <|.. ReservationServiceProxy
+ReservationServiceProxy --> "1" ReservationService : realService
+ReservationServiceProxy --> "1" SessionContext
+ReservationServiceProxy --> "1" EligibilityChecker

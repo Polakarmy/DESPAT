@@ -1,0 +1,136 @@
+classDiagram
+direction TB
+
+class CatalogService {
+  <<interface>>
+  +getCampus() Campus
+  +add(parent, child)
+  +remove(node)
+  +rename(node, name)
+  +update(resource)
+  +setHours(node, hours)
+  +addMaintenance(node, period)
+  +clearMaintenance(node)
+  +search(text, category, minCapacity, accessibleOnly, features) List~Resource~
+  +onlyFree(resources, from, to) List~Resource~
+  +getUnavailableReason(resource, from, to) String
+}
+class InMemoryCatalogService
+class BookedTimeLookup {
+  <<interface>>
+  +isBooked(resource, from, to) boolean
+}
+
+class CatalogNode {
+  <<abstract>>
+  -id : int
+  -name : String
+  -ownHours : OperatingHours
+  +canContain(child)* boolean
+  +add(child)
+  +remove(child)
+  +getTotalCapacity() int
+  +getAllResources() List~Resource~
+  +getHours() OperatingHours
+  +addMaintenance(period)
+  +getUnavailableReason(from, to) String
+}
+class Campus
+class Building
+class Floor
+class OperatingHours {
+  -openHour, closeHour, days
+  +covers(from, to) boolean
+}
+class MaintenancePeriod {
+  -start, end, reason
+  +overlaps(from, to) boolean
+}
+
+class Resource {
+  <<abstract - Product>>
+  -category : ResourceCategory
+  -capacity : int
+  -owner : String
+  -features : List~ResourceFeature~
+  -profile : CategoryProfile
+  ~Resource(...) package-private
+  +setCapacity(n)
+  +getRequiredTrainings() Set~String~
+  +getApprovalRoute() String
+}
+class Room
+class Equipment
+
+class ResourceBuilder {
+  <<interface - Builder>>
+  +buildName(name)
+  +buildDescription(text)
+  +buildOwner(owner)
+  +buildCategory(category)
+  +buildCapacity(n)
+  +buildFeature(name)
+  +buildTraining(training)
+  +buildHours(hours)
+  +getResult() Resource
+}
+class RoomBuilder {
+  <<Concrete Builder>>
+  +getResult() Room
+}
+class EquipmentBuilder {
+  <<Concrete Builder>>
+  +getResult() Equipment
+}
+class ResourceDirector {
+  <<Director>>
+  +constructStudyRoom(builder, name, seats)
+  +constructMeetingRoom(builder, name, seats)
+  +constructLab(builder, name, benches)
+  +constructProjector(builder, name)
+}
+
+class ResourceFeatureFactory {
+  <<Flyweight factory>>
+  -features : Map
+  -profiles : Map
+  +getFeature(name)$ ResourceFeature
+  +getProfile(category)$ CategoryProfile
+  +getFeatureCount()$ int
+}
+class ResourceFeature {
+  <<Flyweight - immutable>>
+  -name : String «final»
+}
+class CategoryProfile {
+  <<Flyweight - immutable>>
+  -requiredTrainings «final»
+  -approvalRoute «final»
+}
+
+CatalogService <|.. InMemoryCatalogService
+InMemoryCatalogService --> Campus
+InMemoryCatalogService --> BookedTimeLookup
+
+CatalogNode <|-- Campus
+CatalogNode <|-- Building
+CatalogNode <|-- Floor
+CatalogNode <|-- Resource
+Resource <|-- Room
+Resource <|-- Equipment
+CatalogNode "1" o-- "0..*" CatalogNode : children
+CatalogNode --> "0..1" OperatingHours
+CatalogNode --> "0..*" MaintenancePeriod
+
+ResourceBuilder <|.. RoomBuilder
+ResourceBuilder <|.. EquipmentBuilder
+ResourceDirector ..> ResourceBuilder : constructX(builder) calls the steps
+RoomBuilder ..> Room : getResult()
+EquipmentBuilder ..> Equipment : getResult()
+RoomBuilder ..> ResourceFeatureFactory : asks for shared objects
+EquipmentBuilder ..> ResourceFeatureFactory
+
+ResourceFeatureFactory o-- ResourceFeature : pool
+ResourceFeatureFactory o-- CategoryProfile : pool
+Resource --> "0..*" ResourceFeature : shared
+Resource --> "1" CategoryProfile : shared
